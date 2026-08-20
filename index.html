@@ -21,7 +21,7 @@
             display: flex;
             flex-direction: column;
         }
-        /* Navigation Bar */
+        /* Top Navigation Bar */
         .navbar {
             background-color: #1e2227;
             border-bottom: 1px solid #374151;
@@ -113,7 +113,7 @@
             border-radius: 6px;
             font-weight: bold;
             cursor: pointer;
-            margin-left: 10px;
+            margin-top: 10px;
         }
         /* Tables */
         .table-dark {
@@ -155,72 +155,55 @@
 
 <script type="text/babel">
 
-// Default Datasets
-const INITIAL_USERS = [
-    { id: 1, name: 'Kim Santos', email: 'kim.santos@rayomar.com', pass: 'admin123', role: 'Admin', access: 'Full Control', status: 'Active' },
-    { id: 2, name: 'Lyka M.', email: 'lyka.m@rayomar.com', pass: 'user123', role: 'Viewer', access: 'Read-Only', status: 'Active' },
-    { id: 3, name: 'Charles S.', email: 'charles.s@rayomar.com', pass: 'user123', role: 'Editor', access: 'Modify / Assign', status: 'Active' }
-];
-
-const INITIAL_DEVICES = [
-    { id: 'LAP001', type: 'Laptop', brand: 'Lenovo', date: '2023-01-15', assignedTo: 'Charles S.' },
-    { id: 'CAM001', type: 'Camera', brand: 'Asus', date: '2023-02-10', assignedTo: 'Lyka M.' },
-    { id: 'TRI001', type: 'Tripod', brand: 'Lenovo', date: '2023-03-05', assignedTo: 'Inventory' }
-];
-
-const INITIAL_LOGS = [
-    { id: 1, timestamp: '2026-06-08 09:15', activity: 'Created', deviceId: 'LAP001', employee: 'Charles S.', authBy: 'Kim Santos (Admin)' }
-];
-
 function InventoryApp() {
-    // Persistent State using LocalStorage
+    // Completely Clean State with Browser Storage
     const [users, setUsers] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_users');
-        return saved ? JSON.parse(saved) : INITIAL_USERS;
+        const saved = localStorage.getItem('rayomar_clean_users');
+        return saved ? JSON.parse(saved) : [];
     });
 
     const [devices, setDevices] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_devices');
-        return saved ? JSON.parse(saved) : INITIAL_DEVICES;
+        const saved = localStorage.getItem('rayomar_clean_devices');
+        return saved ? JSON.parse(saved) : [];
     });
 
     const [logs, setLogs] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_logs');
-        return saved ? JSON.parse(saved) : INITIAL_LOGS;
+        const saved = localStorage.getItem('rayomar_clean_logs');
+        return saved ? JSON.parse(saved) : [];
     });
 
     const [currentUser, setCurrentUser] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_session');
+        const saved = localStorage.getItem('rayomar_clean_session');
         return saved ? JSON.parse(saved) : null;
     });
 
-    // Navigation & Editing Control
+    // Navigation & Editing
     const [currentPage, setCurrentPage] = React.useState('OVERVIEW');
     const [editingDeviceId, setEditingDeviceId] = React.useState(null);
 
-    // Auth Inputs
-    const [isRegistering, setIsRegistering] = React.useState(false);
+    // Auth Form State
+    const [isRegistering, setIsRegistering] = React.useState(users.length === 0);
     const [authEmail, setAuthEmail] = React.useState('');
     const [authPass, setAuthPass] = React.useState('');
     const [authName, setAuthName] = React.useState('');
     const [authRole, setAuthRole] = React.useState('Admin');
 
-    // Device Form Inputs
+    // Device Form State
     const [deviceType, setDeviceType] = React.useState('Laptop');
     const [deviceBrand, setDeviceBrand] = React.useState('Lenovo');
-    const [deviceDate, setDeviceDate] = React.useState('2026-08-20');
+    const [deviceDate, setDeviceDate] = React.useState('');
     const [deviceAssignee, setDeviceAssignee] = React.useState('Inventory');
 
-    // Save changes to localStorage automatically
-    React.useEffect(() => { localStorage.setItem('rayomar_users', JSON.stringify(users)); }, [users]);
-    React.useEffect(() => { localStorage.setItem('rayomar_devices', JSON.stringify(devices)); }, [devices]);
-    React.useEffect(() => { localStorage.setItem('rayomar_logs', JSON.stringify(logs)); }, [logs]);
+    // Sync to localStorage
+    React.useEffect(() => { localStorage.setItem('rayomar_clean_users', JSON.stringify(users)); }, [users]);
+    React.useEffect(() => { localStorage.setItem('rayomar_clean_devices', JSON.stringify(devices)); }, [devices]);
+    React.useEffect(() => { localStorage.setItem('rayomar_clean_logs', JSON.stringify(logs)); }, [logs]);
     React.useEffect(() => {
-        if (currentUser) localStorage.setItem('rayomar_session', JSON.stringify(currentUser));
-        else localStorage.removeItem('rayomar_session');
+        if (currentUser) localStorage.setItem('rayomar_clean_session', JSON.stringify(currentUser));
+        else localStorage.removeItem('rayomar_clean_session');
     }, [currentUser]);
 
-    // --- Helper to Log Events ---
+    // Audit Logging Helper
     const addAuditLog = (activity, deviceId, employee) => {
         const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
         const newLog = {
@@ -229,9 +212,9 @@ function InventoryApp() {
             activity,
             deviceId,
             employee,
-            authBy: `${currentUser.name} (${currentUser.role})`
+            authBy: currentUser ? `${currentUser.name} (${currentUser.role})` : 'System'
         };
-        setLogs([newLog, ...logs]);
+        setLogs(prevLogs => [newLog, ...prevLogs]);
     };
 
     // --- Authentication Actions ---
@@ -244,7 +227,7 @@ function InventoryApp() {
             setAuthEmail('');
             setAuthPass('');
         } else {
-            alert('Invalid credentials!');
+            alert('Invalid credentials! Please register if you haven\'t created an account.');
         }
     };
 
@@ -269,11 +252,14 @@ function InventoryApp() {
         setCurrentUser(newUser);
         setIsRegistering(false);
         setCurrentPage('OVERVIEW');
+        setAuthName('');
+        setAuthEmail('');
+        setAuthPass('');
     };
 
     const handleLogout = () => setCurrentUser(null);
 
-    // --- Device CRUD Actions ---
+    // --- Inventory CRUD Actions ---
     const handleSaveDevice = (e) => {
         e.preventDefault();
 
@@ -305,7 +291,7 @@ function InventoryApp() {
                 id: newId,
                 type: deviceType,
                 brand: deviceBrand,
-                date: deviceDate,
+                date: deviceDate || new Date().toISOString().split('T')[0],
                 assignedTo: deviceAssignee
             };
 
@@ -340,7 +326,7 @@ function InventoryApp() {
         setEditingDeviceId(null);
         setDeviceType('Laptop');
         setDeviceBrand('Lenovo');
-        setDeviceDate('2026-08-20');
+        setDeviceDate('');
         setDeviceAssignee('Inventory');
     };
 
@@ -348,7 +334,7 @@ function InventoryApp() {
         setLogs(logs.filter(log => log.id !== id));
     };
 
-    // --- Unauthenticated view ---
+    // --- Authentication View ---
     if (!currentUser) {
         return (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', backgroundColor: '#1a1e23' }}>
@@ -358,29 +344,16 @@ function InventoryApp() {
                         <h2 style={{ margin: '5px 0 0 0', color: '#fff' }}>Asset Management</h2>
                     </div>
 
-                    {!isRegistering ? (
-                        <form onSubmit={handleLogin}>
-                            <h3 style={{ fontSize: '16px', marginBottom: '15px' }}>Sign In</h3>
-                            <label className="form-label">Work Email</label>
-                            <input className="form-input" type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="kim.santos@rayomar.com" />
-                            
-                            <label className="form-label">Password</label>
-                            <input className="form-input" type="password" required value={authPass} onChange={e => setAuthPass(e.target.value)} placeholder="admin123" />
-                            
-                            <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">SIGN IN</button>
-
-                            <p style={{ fontSize: '12px', color: '#9ca3af', textAlign: 'center', marginTop: '20px' }}>
-                                Need an admin account? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(true)}>Register Account</a>
-                            </p>
-                        </form>
-                    ) : (
+                    {isRegistering || users.length === 0 ? (
                         <form onSubmit={handleRegister}>
-                            <h3 style={{ fontSize: '16px', marginBottom: '15px' }}>Register Admin Account</h3>
+                            <h3 style={{ fontSize: '16px', marginBottom: '5px' }}>Create Admin Account</h3>
+                            <p style={{ color: '#9ca3af', fontSize: '12px', marginTop: 0, marginBottom: '15px' }}>Set up your primary system account.</p>
+
                             <label className="form-label">Full Name</label>
-                            <input className="form-input" type="text" required value={authName} onChange={e => setAuthName(e.target.value)} placeholder="John Doe" />
+                            <input className="form-input" type="text" required value={authName} onChange={e => setAuthName(e.target.value)} placeholder="Your Name" />
 
                             <label className="form-label">Work Email</label>
-                            <input className="form-input" type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="john@rayomar.com" />
+                            <input className="form-input" type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="admin@rayomar.com" />
 
                             <label className="form-label">Password</label>
                             <input className="form-input" type="password" required value={authPass} onChange={e => setAuthPass(e.target.value)} placeholder="Create password" />
@@ -392,10 +365,27 @@ function InventoryApp() {
                                 <option value="Viewer">Viewer</option>
                             </select>
 
-                            <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">CREATE ACCOUNT</button>
+                            <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">CREATE ACCOUNT & LOGIN</button>
+
+                            {users.length > 0 && (
+                                <p style={{ fontSize: '12px', color: '#9ca3af', textAlign: 'center', marginTop: '20px' }}>
+                                    Already have an account? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(false)}>Sign In</a>
+                                </p>
+                            )}
+                        </form>
+                    ) : (
+                        <form onSubmit={handleLogin}>
+                            <h3 style={{ fontSize: '16px', marginBottom: '15px' }}>Sign In</h3>
+                            <label className="form-label">Work Email</label>
+                            <input className="form-input" type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="admin@rayomar.com" />
+                            
+                            <label className="form-label">Password</label>
+                            <input className="form-input" type="password" required value={authPass} onChange={e => setAuthPass(e.target.value)} placeholder="••••••••" />
+                            
+                            <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">SIGN IN</button>
 
                             <p style={{ fontSize: '12px', color: '#9ca3af', textAlign: 'center', marginTop: '20px' }}>
-                                Already registered? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(false)}>Sign In</a>
+                                Need to register another account? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(true)}>Register Account</a>
                             </p>
                         </form>
                     )}
@@ -404,7 +394,7 @@ function InventoryApp() {
         );
     }
 
-    // --- Main Authenticated Navigation System ---
+    // --- Main Dashboard & Navigation System ---
     return (
         <div className="app-container">
             <div className="navbar">
@@ -447,12 +437,16 @@ function InventoryApp() {
 
                         <div className="card-dark">
                             <h3>Recent Activity</h3>
-                            {logs.slice(0, 5).map(log => (
-                                <div key={log.id} style={{ display: 'flex', justify: 'space-between', borderBottom: '1px solid #374151', padding: '10px 0', fontSize: '13px' }}>
-                                    <span>🔵 Action: <strong>{log.activity}</strong> for Item <strong>{log.deviceId}</strong> ({log.employee})</span>
-                                    <span style={{ color: '#9ca3af' }}>{log.timestamp}</span>
-                                </div>
-                            ))}
+                            {logs.length === 0 ? (
+                                <p style={{ color: '#9ca3af', fontSize: '13px' }}>No system activity recorded yet.</p>
+                            ) : (
+                                logs.slice(0, 5).map(log => (
+                                    <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #374151', padding: '10px 0', fontSize: '13px' }}>
+                                        <span>🔵 Action: <strong>{log.activity}</strong> for Item <strong>{log.deviceId}</strong> ({log.employee})</span>
+                                        <span style={{ color: '#9ca3af' }}>{log.timestamp}</span>
+                                    </div>
+                                ))
+                            )}
                         </div>
                     </div>
                 )}
@@ -506,7 +500,7 @@ function InventoryApp() {
                                 </thead>
                                 <tbody>
                                     {devices.length === 0 ? (
-                                        <tr><td colSpan="6" style={{ textAlign: 'center', color: '#9ca3af' }}>No inventory devices found.</td></tr>
+                                        <tr><td colSpan="6" style={{ textAlign: 'center', color: '#9ca3af', padding: '20px' }}>No inventory devices found. Add a device using the form on the right.</td></tr>
                                     ) : (
                                         devices.map(d => (
                                             <tr key={d.id}>
@@ -547,7 +541,7 @@ function InventoryApp() {
                                 </select>
 
                                 <label className="form-label">Purchased Date</label>
-                                <input className="form-input" type="date" value={deviceDate} onChange={e => setDeviceDate(e.target.value)} />
+                                <input className="form-input" type="date" value={deviceDate} onChange={e => setDeviceDate(e.target.value)} required />
 
                                 <label className="form-label">Assign To</label>
                                 <select className="form-input" value={deviceAssignee} onChange={e => setDeviceAssignee(e.target.value)}>
@@ -560,7 +554,7 @@ function InventoryApp() {
                                 </button>
 
                                 {editingDeviceId && (
-                                    <button className="btn-secondary" style={{ width: '100%', marginTop: '10px', marginLeft: 0 }} type="button" onClick={resetForm}>
+                                    <button className="btn-secondary" style={{ width: '100%' }} type="button" onClick={resetForm}>
                                         CANCEL EDITING
                                     </button>
                                 )}
@@ -588,25 +582,29 @@ function InventoryApp() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {logs.map(log => (
-                                        <tr key={log.id}>
-                                            <td style={{ color: '#9ca3af' }}>{log.timestamp}</td>
-                                            <td>
-                                                <span className={`badge ${
-                                                    log.activity === 'Created' ? 'badge-assigned' : 
-                                                    log.activity === 'Modified' ? 'badge-modified' : 'badge-deleted'
-                                                }`}>
-                                                    {log.activity}
-                                                </span>
-                                            </td>
-                                            <td><strong>{log.deviceId}</strong></td>
-                                            <td>{log.employee}</td>
-                                            <td>{log.authBy}</td>
-                                            <td style={{ textAlign: 'right' }}>
-                                                <button onClick={() => handleDeleteLog(log.id)} className="btn-danger">Delete Log</button>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {logs.length === 0 ? (
+                                        <tr><td colSpan="6" style={{ textAlign: 'center', color: '#9ca3af', padding: '20px' }}>No audit logs generated yet.</td></tr>
+                                    ) : (
+                                        logs.map(log => (
+                                            <tr key={log.id}>
+                                                <td style={{ color: '#9ca3af' }}>{log.timestamp}</td>
+                                                <td>
+                                                    <span className={`badge ${
+                                                        log.activity === 'Created' ? 'badge-assigned' : 
+                                                        log.activity === 'Modified' ? 'badge-modified' : 'badge-deleted'
+                                                    }`}>
+                                                        {log.activity}
+                                                    </span>
+                                                </td>
+                                                <td><strong>{log.deviceId}</strong></td>
+                                                <td>{log.employee}</td>
+                                                <td>{log.authBy}</td>
+                                                <td style={{ textAlign: 'right' }}>
+                                                    <button onClick={() => handleDeleteLog(log.id)} className="btn-danger">Delete Log</button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
                                 </tbody>
                             </table>
                         </div>
