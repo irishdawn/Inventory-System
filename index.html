@@ -21,7 +21,7 @@
             display: flex;
             flex-direction: column;
         }
-        /* Top Navigation Bar */
+        /* Navigation Bar */
         .navbar {
             background-color: #1e2227;
             border-bottom: 1px solid #374151;
@@ -64,7 +64,7 @@
             padding: 30px 40px;
             flex-grow: 1;
         }
-        /* Card Styles */
+        /* Cards */
         .card-dark {
             background-color: #1e2227;
             padding: 25px;
@@ -72,7 +72,7 @@
             border: 1px solid #374151;
             margin-bottom: 20px;
         }
-        /* Button Styles */
+        /* Buttons */
         .btn-copper {
             background-color: #b58862;
             color: #ffffff;
@@ -84,17 +84,38 @@
             transition: opacity 0.2s;
         }
         .btn-copper:hover { opacity: 0.9; }
+        .btn-edit {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 11px;
+            margin-right: 5px;
+        }
         .btn-danger {
             background-color: #dc2626;
             color: white;
             border: none;
-            padding: 6px 12px;
+            padding: 5px 10px;
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
-            font-size: 12px;
+            font-size: 11px;
         }
-        /* Table Styles */
+        .btn-secondary {
+            background-color: #4b5563;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        /* Tables */
         .table-dark {
             width: 100%;
             border-collapse: collapse;
@@ -104,7 +125,7 @@
         }
         .table-dark th { text-align: left; padding: 12px; border-bottom: 1px solid #374151; color: #ffffff; }
         .table-dark td { padding: 12px; border-bottom: 1px solid #2b3036; }
-        /* Form Inputs */
+        /* Forms */
         .form-label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 6px; color: #e5e7eb; }
         .form-input {
             width: 100%;
@@ -124,6 +145,8 @@
         .badge-assigned { background-color: #0d9488; }
         .badge-viewer { background-color: #4b5563; }
         .badge-editor { background-color: #3b82f6; }
+        .badge-modified { background-color: #eab308; color: #000; }
+        .badge-deleted { background-color: #ef4444; }
     </style>
 </head>
 <body>
@@ -132,7 +155,7 @@
 
 <script type="text/babel">
 
-// Default initial datasets if localStorage is empty
+// Default Datasets
 const INITIAL_USERS = [
     { id: 1, name: 'Kim Santos', email: 'kim.santos@rayomar.com', pass: 'admin123', role: 'Admin', access: 'Full Control', status: 'Active' },
     { id: 2, name: 'Lyka M.', email: 'lyka.m@rayomar.com', pass: 'user123', role: 'Viewer', access: 'Read-Only', status: 'Active' },
@@ -146,11 +169,11 @@ const INITIAL_DEVICES = [
 ];
 
 const INITIAL_LOGS = [
-    { id: 1, timestamp: '2026-06-08 09:15', activity: 'Assigned', deviceId: 'LAP001', employee: 'Charles S.', authBy: 'Kim Santos (Admin)' }
+    { id: 1, timestamp: '2026-06-08 09:15', activity: 'Created', deviceId: 'LAP001', employee: 'Charles S.', authBy: 'Kim Santos (Admin)' }
 ];
 
 function InventoryApp() {
-    // Persistent Storage initialization via localStorage
+    // Persistent State using LocalStorage
     const [users, setUsers] = React.useState(() => {
         const saved = localStorage.getItem('rayomar_users');
         return saved ? JSON.parse(saved) : INITIAL_USERS;
@@ -171,44 +194,47 @@ function InventoryApp() {
         return saved ? JSON.parse(saved) : null;
     });
 
-    // Navigation state ('OVERVIEW', 'USERS', 'INVENTORY', 'LOGS')
+    // Navigation & Editing Control
     const [currentPage, setCurrentPage] = React.useState('OVERVIEW');
-    
-    // Auth Form Toggle & Inputs
+    const [editingDeviceId, setEditingDeviceId] = React.useState(null);
+
+    // Auth Inputs
     const [isRegistering, setIsRegistering] = React.useState(false);
     const [authEmail, setAuthEmail] = React.useState('');
     const [authPass, setAuthPass] = React.useState('');
     const [authName, setAuthName] = React.useState('');
     const [authRole, setAuthRole] = React.useState('Admin');
 
-    // Add Device Inputs
-    const [newType, setNewType] = React.useState('Laptop');
-    const [newBrand, setNewBrand] = React.useState('Lenovo');
-    const [newDate, setNewDate] = React.useState('2026-08-20');
-    const [newAssignee, setNewAssignee] = React.useState('Inventory');
+    // Device Form Inputs
+    const [deviceType, setDeviceType] = React.useState('Laptop');
+    const [deviceBrand, setDeviceBrand] = React.useState('Lenovo');
+    const [deviceDate, setDeviceDate] = React.useState('2026-08-20');
+    const [deviceAssignee, setDeviceAssignee] = React.useState('Inventory');
 
-    // Sync state with localStorage whenever data changes
+    // Save changes to localStorage automatically
+    React.useEffect(() => { localStorage.setItem('rayomar_users', JSON.stringify(users)); }, [users]);
+    React.useEffect(() => { localStorage.setItem('rayomar_devices', JSON.stringify(devices)); }, [devices]);
+    React.useEffect(() => { localStorage.setItem('rayomar_logs', JSON.stringify(logs)); }, [logs]);
     React.useEffect(() => {
-        localStorage.setItem('rayomar_users', JSON.stringify(users));
-    }, [users]);
-
-    React.useEffect(() => {
-        localStorage.setItem('rayomar_devices', JSON.stringify(devices));
-    }, [devices]);
-
-    React.useEffect(() => {
-        localStorage.setItem('rayomar_logs', JSON.stringify(logs));
-    }, [logs]);
-
-    React.useEffect(() => {
-        if (currentUser) {
-            localStorage.setItem('rayomar_session', JSON.stringify(currentUser));
-        } else {
-            localStorage.removeItem('rayomar_session');
-        }
+        if (currentUser) localStorage.setItem('rayomar_session', JSON.stringify(currentUser));
+        else localStorage.removeItem('rayomar_session');
     }, [currentUser]);
 
-    // --- Authentication Logic ---
+    // --- Helper to Log Events ---
+    const addAuditLog = (activity, deviceId, employee) => {
+        const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        const newLog = {
+            id: Date.now(),
+            timestamp,
+            activity,
+            deviceId,
+            employee,
+            authBy: `${currentUser.name} (${currentUser.role})`
+        };
+        setLogs([newLog, ...logs]);
+    };
+
+    // --- Authentication Actions ---
     const handleLogin = (e) => {
         e.preventDefault();
         const account = users.find(u => u.email.toLowerCase() === authEmail.toLowerCase() && u.pass === authPass);
@@ -218,7 +244,7 @@ function InventoryApp() {
             setAuthEmail('');
             setAuthPass('');
         } else {
-            alert('Invalid credentials! Check your email and password.');
+            alert('Invalid credentials!');
         }
     };
 
@@ -239,57 +265,90 @@ function InventoryApp() {
             status: 'Active'
         };
 
-        const updatedUsers = [...users, newUser];
-        setUsers(updatedUsers);
+        setUsers([...users, newUser]);
         setCurrentUser(newUser);
         setIsRegistering(false);
         setCurrentPage('OVERVIEW');
-        setAuthName('');
-        setAuthEmail('');
-        setAuthPass('');
     };
 
-    const handleLogout = () => {
-        setCurrentUser(null);
-    };
+    const handleLogout = () => setCurrentUser(null);
 
-    // --- Inventory & Log Logic ---
-    const handleAddDevice = (e) => {
+    // --- Device CRUD Actions ---
+    const handleSaveDevice = (e) => {
         e.preventDefault();
-        const prefix = newType.substring(0, 3).toUpperCase();
-        const newId = `${prefix}${Math.floor(100 + Math.random() * 900)}`;
 
-        const newUnit = {
-            id: newId,
-            type: newType,
-            brand: newBrand,
-            date: newDate,
-            assignedTo: newAssignee
-        };
+        if (editingDeviceId) {
+            // EDIT / UPDATE EXISTING DEVICE
+            const updatedDevices = devices.map(dev => {
+                if (dev.id === editingDeviceId) {
+                    return {
+                        ...dev,
+                        type: deviceType,
+                        brand: deviceBrand,
+                        date: deviceDate,
+                        assignedTo: deviceAssignee
+                    };
+                }
+                return dev;
+            });
 
-        const updatedDevices = [newUnit, ...devices];
-        setDevices(updatedDevices);
+            setDevices(updatedDevices);
+            addAuditLog('Modified', editingDeviceId, deviceAssignee);
+            alert(`Device ${editingDeviceId} updated successfully!`);
+            resetForm();
+        } else {
+            // CREATE NEW DEVICE
+            const prefix = deviceType.substring(0, 3).toUpperCase();
+            const newId = `${prefix}${Math.floor(100 + Math.random() * 900)}`;
 
-        // Auto-generate audit trail log
-        const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-        const newLog = {
-            id: Date.now(),
-            timestamp,
-            activity: 'Created',
-            deviceId: newId,
-            employee: newAssignee,
-            authBy: `${currentUser.name} (${currentUser.role})`
-        };
+            const newUnit = {
+                id: newId,
+                type: deviceType,
+                brand: deviceBrand,
+                date: deviceDate,
+                assignedTo: deviceAssignee
+            };
 
-        setLogs([newLog, ...logs]);
-        alert(`Device ${newId} added successfully!`);
+            setDevices([newUnit, ...devices]);
+            addAuditLog('Created', newId, deviceAssignee);
+            alert(`Device ${newId} added successfully!`);
+            resetForm();
+        }
+    };
+
+    const handleStartEdit = (device) => {
+        setEditingDeviceId(device.id);
+        setDeviceType(device.type);
+        setDeviceBrand(device.brand);
+        setDeviceDate(device.date);
+        setDeviceAssignee(device.assignedTo);
+    };
+
+    const handleDeleteDevice = (id) => {
+        if (window.confirm(`Are you sure you want to delete device ${id}?`)) {
+            const targetDevice = devices.find(d => d.id === id);
+            setDevices(devices.filter(d => d.id !== id));
+            addAuditLog('Deleted', id, targetDevice ? targetDevice.assignedTo : 'N/A');
+
+            if (editingDeviceId === id) {
+                resetForm();
+            }
+        }
+    };
+
+    const resetForm = () => {
+        setEditingDeviceId(null);
+        setDeviceType('Laptop');
+        setDeviceBrand('Lenovo');
+        setDeviceDate('2026-08-20');
+        setDeviceAssignee('Inventory');
     };
 
     const handleDeleteLog = (id) => {
         setLogs(logs.filter(log => log.id !== id));
     };
 
-    // --- Authentication Screen ---
+    // --- Unauthenticated view ---
     if (!currentUser) {
         return (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', backgroundColor: '#1a1e23' }}>
@@ -345,10 +404,9 @@ function InventoryApp() {
         );
     }
 
-    // --- Main Authenticated Dashboard (Isolated Page Views via Navigation) ---
+    // --- Main Authenticated Navigation System ---
     return (
         <div className="app-container">
-            {/* Top Navigation Bar */}
             <div className="navbar">
                 <div className="brand-logo">RAYOMAR INVENTORY</div>
                 <div className="nav-links">
@@ -365,10 +423,8 @@ function InventoryApp() {
                 </div>
             </div>
 
-            {/* Content Area Rendering Page-by-Page */}
             <div className="content-area">
-                
-                {/* PAGE 1: OVERVIEW PAGE */}
+                {/* PAGE 1: OVERVIEW */}
                 {currentPage === 'OVERVIEW' && (
                     <div>
                         <h2 style={{ margin: '0 0 5px 0' }}>Welcome back, {currentUser.name}! 👋</h2>
@@ -392,8 +448,8 @@ function InventoryApp() {
                         <div className="card-dark">
                             <h3>Recent Activity</h3>
                             {logs.slice(0, 5).map(log => (
-                                <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #374151', padding: '10px 0', fontSize: '13px' }}>
-                                    <span>🔵 Device <strong>{log.deviceId}</strong> assigned/created for <strong>{log.employee}</strong></span>
+                                <div key={log.id} style={{ display: 'flex', justify: 'space-between', borderBottom: '1px solid #374151', padding: '10px 0', fontSize: '13px' }}>
+                                    <span>🔵 Action: <strong>{log.activity}</strong> for Item <strong>{log.deviceId}</strong> ({log.employee})</span>
                                     <span style={{ color: '#9ca3af' }}>{log.timestamp}</span>
                                 </div>
                             ))}
@@ -401,7 +457,7 @@ function InventoryApp() {
                     </div>
                 )}
 
-                {/* PAGE 2: USER ACCESS PAGE */}
+                {/* PAGE 2: USER ACCESS */}
                 {currentPage === 'USERS' && (
                     <div>
                         <h2 style={{ margin: '0 0 5px 0' }}>User Access & Control</h2>
@@ -410,13 +466,7 @@ function InventoryApp() {
                         <div className="card-dark">
                             <table className="table-dark">
                                 <thead>
-                                    <tr>
-                                        <th>Employee Name</th>
-                                        <th>Email</th>
-                                        <th>Role</th>
-                                        <th>Access Level</th>
-                                        <th>Status</th>
-                                    </tr>
+                                    <tr><th>Employee Name</th><th>Email</th><th>Role</th><th>Access Level</th><th>Status</th></tr>
                                 </thead>
                                 <tbody>
                                     {users.map(u => (
@@ -438,7 +488,7 @@ function InventoryApp() {
                     </div>
                 )}
 
-                {/* PAGE 3: INVENTORY PAGE */}
+                {/* PAGE 3: INVENTORY (WITH FULL EDIT & DELETE) */}
                 {currentPage === 'INVENTORY' && (
                     <div className="grid-2">
                         <div className="col card-dark">
@@ -449,64 +499,81 @@ function InventoryApp() {
                                         <th>ID</th>
                                         <th>Unit</th>
                                         <th>Brand</th>
-                                        <th>Purchased Date</th>
+                                        <th>Date</th>
                                         <th>Assigned To</th>
+                                        <th style={{ textAlign: 'right' }}>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {devices.map(d => (
-                                        <tr key={d.id}>
-                                            <td><strong>{d.id}</strong></td>
-                                            <td>{d.type}</td>
-                                            <td>{d.brand}</td>
-                                            <td>{d.date}</td>
-                                            <td>
-                                                <span className={d.assignedTo === 'Inventory' ? 'badge badge-viewer' : 'badge badge-assigned'}>
-                                                    {d.assignedTo}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {devices.length === 0 ? (
+                                        <tr><td colSpan="6" style={{ textAlign: 'center', color: '#9ca3af' }}>No inventory devices found.</td></tr>
+                                    ) : (
+                                        devices.map(d => (
+                                            <tr key={d.id}>
+                                                <td><strong>{d.id}</strong></td>
+                                                <td>{d.type}</td>
+                                                <td>{d.brand}</td>
+                                                <td>{d.date}</td>
+                                                <td>
+                                                    <span className={d.assignedTo === 'Inventory' ? 'badge badge-viewer' : 'badge badge-assigned'}>
+                                                        {d.assignedTo}
+                                                    </span>
+                                                </td>
+                                                <td style={{ textAlign: 'right' }}>
+                                                    <button onClick={() => handleStartEdit(d)} className="btn-edit">Edit</button>
+                                                    <button onClick={() => handleDeleteDevice(d.id)} className="btn-danger">Delete</button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
                                 </tbody>
                             </table>
                         </div>
 
                         <div className="col card-dark" style={{ maxWidth: '380px' }}>
-                            <h3 style={{ marginTop: 0 }}>Add New Device</h3>
-                            <form onSubmit={handleAddDevice}>
+                            <h3 style={{ marginTop: 0 }}>{editingDeviceId ? `Edit Device (${editingDeviceId})` : 'Add New Device'}</h3>
+                            <form onSubmit={handleSaveDevice}>
                                 <label className="form-label">Device Unit</label>
-                                <select className="form-input" value={newType} onChange={e => setNewType(e.target.value)}>
+                                <select className="form-input" value={deviceType} onChange={e => setDeviceType(e.target.value)}>
                                     <option value="Laptop">Laptop</option>
                                     <option value="Camera">Camera</option>
                                     <option value="Tripod">Tripod</option>
                                 </select>
 
                                 <label className="form-label">Brand</label>
-                                <select className="form-input" value={newBrand} onChange={e => setNewBrand(e.target.value)}>
+                                <select className="form-input" value={deviceBrand} onChange={e => setDeviceBrand(e.target.value)}>
                                     <option value="Lenovo">Lenovo</option>
                                     <option value="Asus">Asus</option>
                                 </select>
 
                                 <label className="form-label">Purchased Date</label>
-                                <input className="form-input" type="date" value={newDate} onChange={e => setNewDate(e.target.value)} />
+                                <input className="form-input" type="date" value={deviceDate} onChange={e => setDeviceDate(e.target.value)} />
 
                                 <label className="form-label">Assign To</label>
-                                <select className="form-input" value={newAssignee} onChange={e => setNewAssignee(e.target.value)}>
+                                <select className="form-input" value={deviceAssignee} onChange={e => setDeviceAssignee(e.target.value)}>
                                     <option value="Inventory">Inventory (Unassigned)</option>
                                     {users.map(u => <option key={u.id} value={u.name}>{u.name}</option>)}
                                 </select>
 
-                                <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">+ ADD DEVICE TO SYSTEM</button>
+                                <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">
+                                    {editingDeviceId ? 'UPDATE DEVICE' : '+ ADD DEVICE TO SYSTEM'}
+                                </button>
+
+                                {editingDeviceId && (
+                                    <button className="btn-secondary" style={{ width: '100%', marginTop: '10px', marginLeft: 0 }} type="button" onClick={resetForm}>
+                                        CANCEL EDITING
+                                    </button>
+                                )}
                             </form>
                         </div>
                     </div>
                 )}
 
-                {/* PAGE 4: AUDIT LOG PAGE */}
+                {/* PAGE 4: AUDIT LOGS */}
                 {currentPage === 'LOGS' && (
                     <div>
                         <h2 style={{ margin: '0 0 5px 0' }}>System Audit Logs</h2>
-                        <p style={{ color: '#9ca3af', margin: '0 0 20px 0', fontSize: '13px' }}>Chronological history of asset movements and updates.</p>
+                        <p style={{ color: '#9ca3af', margin: '0 0 20px 0', fontSize: '13px' }}>Chronological history of created, modified, or deleted assets.</p>
 
                         <div className="card-dark">
                             <table className="table-dark">
@@ -515,7 +582,7 @@ function InventoryApp() {
                                         <th>Timestamp</th>
                                         <th>Activity</th>
                                         <th>Device ID</th>
-                                        <th>Employee</th>
+                                        <th>Employee / Location</th>
                                         <th>Authorized By</th>
                                         <th style={{ textAlign: 'right' }}>Actions</th>
                                     </tr>
@@ -524,7 +591,14 @@ function InventoryApp() {
                                     {logs.map(log => (
                                         <tr key={log.id}>
                                             <td style={{ color: '#9ca3af' }}>{log.timestamp}</td>
-                                            <td><span className="badge badge-assigned">{log.activity}</span></td>
+                                            <td>
+                                                <span className={`badge ${
+                                                    log.activity === 'Created' ? 'badge-assigned' : 
+                                                    log.activity === 'Modified' ? 'badge-modified' : 'badge-deleted'
+                                                }`}>
+                                                    {log.activity}
+                                                </span>
+                                            </td>
                                             <td><strong>{log.deviceId}</strong></td>
                                             <td>{log.employee}</td>
                                             <td>{log.authBy}</td>
