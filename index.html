@@ -156,24 +156,24 @@
 <script type="text/babel">
 
 function InventoryApp() {
-    // Completely Clean State with Browser Storage
+    // Completely Clean State with Fresh Browser Storage Key
     const [users, setUsers] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_clean_users');
+        const saved = localStorage.getItem('rayomar_v3_users');
         return saved ? JSON.parse(saved) : [];
     });
 
     const [devices, setDevices] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_clean_devices');
+        const saved = localStorage.getItem('rayomar_v3_devices');
         return saved ? JSON.parse(saved) : [];
     });
 
     const [logs, setLogs] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_clean_logs');
+        const saved = localStorage.getItem('rayomar_v3_logs');
         return saved ? JSON.parse(saved) : [];
     });
 
     const [currentUser, setCurrentUser] = React.useState(() => {
-        const saved = localStorage.getItem('rayomar_clean_session');
+        const saved = localStorage.getItem('rayomar_v3_session');
         return saved ? JSON.parse(saved) : null;
     });
 
@@ -195,12 +195,12 @@ function InventoryApp() {
     const [deviceAssignee, setDeviceAssignee] = React.useState('Inventory');
 
     // Sync to localStorage
-    React.useEffect(() => { localStorage.setItem('rayomar_clean_users', JSON.stringify(users)); }, [users]);
-    React.useEffect(() => { localStorage.setItem('rayomar_clean_devices', JSON.stringify(devices)); }, [devices]);
-    React.useEffect(() => { localStorage.setItem('rayomar_clean_logs', JSON.stringify(logs)); }, [logs]);
+    React.useEffect(() => { localStorage.setItem('rayomar_v3_users', JSON.stringify(users)); }, [users]);
+    React.useEffect(() => { localStorage.setItem('rayomar_v3_devices', JSON.stringify(devices)); }, [devices]);
+    React.useEffect(() => { localStorage.setItem('rayomar_v3_logs', JSON.stringify(logs)); }, [logs]);
     React.useEffect(() => {
-        if (currentUser) localStorage.setItem('rayomar_clean_session', JSON.stringify(currentUser));
-        else localStorage.removeItem('rayomar_clean_session');
+        if (currentUser) localStorage.setItem('rayomar_v3_session', JSON.stringify(currentUser));
+        else localStorage.removeItem('rayomar_v3_session');
     }, [currentUser]);
 
     // Audit Logging Helper
@@ -227,7 +227,7 @@ function InventoryApp() {
             setAuthEmail('');
             setAuthPass('');
         } else {
-            alert('Invalid credentials! Please register if you haven\'t created an account.');
+            alert('Invalid credentials! Please register if you haven\'t created an account yet.');
         }
     };
 
@@ -258,6 +258,24 @@ function InventoryApp() {
     };
 
     const handleLogout = () => setCurrentUser(null);
+
+    // --- User Account Deletion (Admin Only) ---
+    const handleDeleteUser = (userId, userName) => {
+        if (currentUser.role !== 'Admin') {
+            alert('Only administrators can delete user accounts.');
+            return;
+        }
+
+        if (currentUser.id === userId) {
+            alert('You cannot delete your own currently active account!');
+            return;
+        }
+
+        if (window.confirm(`Are you sure you want to remove user account: ${userName}?`)) {
+            setUsers(users.filter(u => u.id !== userId));
+            alert(`User ${userName} has been deleted.`);
+        }
+    };
 
     // --- Inventory CRUD Actions ---
     const handleSaveDevice = (e) => {
@@ -347,7 +365,7 @@ function InventoryApp() {
                     {isRegistering || users.length === 0 ? (
                         <form onSubmit={handleRegister}>
                             <h3 style={{ fontSize: '16px', marginBottom: '5px' }}>Create Admin Account</h3>
-                            <p style={{ color: '#9ca3af', fontSize: '12px', marginTop: 0, marginBottom: '15px' }}>Set up your primary system account.</p>
+                            <p style={{ color: '#9ca3af', fontSize: '12px', marginTop: 0, marginBottom: '15px' }}>Set up your primary administrator account.</p>
 
                             <label className="form-label">Full Name</label>
                             <input className="form-input" type="text" required value={authName} onChange={e => setAuthName(e.target.value)} placeholder="Your Name" />
@@ -369,7 +387,7 @@ function InventoryApp() {
 
                             {users.length > 0 && (
                                 <p style={{ fontSize: '12px', color: '#9ca3af', textAlign: 'center', marginTop: '20px' }}>
-                                    Already have an account? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(false)}>Sign In</a>
+                                    Already registered? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(false)}>Sign In</a>
                                 </p>
                             )}
                         </form>
@@ -385,7 +403,7 @@ function InventoryApp() {
                             <button className="btn-copper" style={{ width: '100%', marginTop: '10px' }} type="submit">SIGN IN</button>
 
                             <p style={{ fontSize: '12px', color: '#9ca3af', textAlign: 'center', marginTop: '20px' }}>
-                                Need to register another account? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(true)}>Register Account</a>
+                                Register another account? <a href="#" style={{ color: '#b58862', fontWeight: 'bold', textDecoration: 'none' }} onClick={() => setIsRegistering(true)}>Register Account</a>
                             </p>
                         </form>
                     )}
@@ -455,27 +473,47 @@ function InventoryApp() {
                 {currentPage === 'USERS' && (
                     <div>
                         <h2 style={{ margin: '0 0 5px 0' }}>User Access & Control</h2>
-                        <p style={{ color: '#9ca3af', margin: '0 0 20px 0', fontSize: '13px' }}>Registered company personnel with system permissions.</p>
+                        <p style={{ color: '#9ca3af', margin: '0 0 20px 0', fontSize: '13px' }}>Registered system users and role permissions.</p>
                         
                         <div className="card-dark">
                             <table className="table-dark">
                                 <thead>
-                                    <tr><th>Employee Name</th><th>Email</th><th>Role</th><th>Access Level</th><th>Status</th></tr>
+                                    <tr>
+                                        <th>Employee Name</th>
+                                        <th>Email</th>
+                                        <th>Role</th>
+                                        <th>Access Level</th>
+                                        <th>Status</th>
+                                        {currentUser.role === 'Admin' && <th style={{ textAlign: 'right' }}>Actions</th>}
+                                    </tr>
                                 </thead>
                                 <tbody>
-                                    {users.map(u => (
-                                        <tr key={u.id}>
-                                            <td><strong>{u.name}</strong></td>
-                                            <td style={{ color: '#9ca3af' }}>{u.email}</td>
-                                            <td>
-                                                <span className={`badge ${u.role === 'Admin' ? 'badge-admin' : u.role === 'Editor' ? 'badge-editor' : 'badge-viewer'}`}>
-                                                    {u.role}
-                                                </span>
-                                            </td>
-                                            <td>{u.access}</td>
-                                            <td style={{ color: '#34d399' }}>● {u.status}</td>
-                                        </tr>
-                                    ))}
+                                    {users.length === 0 ? (
+                                        <tr><td colSpan="6" style={{ textAlign: 'center', color: '#9ca3af' }}>No registered users.</td></tr>
+                                    ) : (
+                                        users.map(u => (
+                                            <tr key={u.id}>
+                                                <td><strong>{u.name}</strong> {u.id === currentUser.id && <span style={{ color: '#b58862', fontSize: '11px' }}>(You)</span>}</td>
+                                                <td style={{ color: '#9ca3af' }}>{u.email}</td>
+                                                <td>
+                                                    <span className={`badge ${u.role === 'Admin' ? 'badge-admin' : u.role === 'Editor' ? 'badge-editor' : 'badge-viewer'}`}>
+                                                        {u.role}
+                                                    </span>
+                                                </td>
+                                                <td>{u.access}</td>
+                                                <td style={{ color: '#34d399' }}>● {u.status}</td>
+                                                {currentUser.role === 'Admin' && (
+                                                    <td style={{ textAlign: 'right' }}>
+                                                        {u.id !== currentUser.id ? (
+                                                            <button onClick={() => handleDeleteUser(u.id, u.name)} className="btn-danger">Delete Account</button>
+                                                        ) : (
+                                                            <span style={{ fontSize: '11px', color: '#9ca3af' }}>Active Session</span>
+                                                        )}
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        ))
+                                    )}
                                 </tbody>
                             </table>
                         </div>
